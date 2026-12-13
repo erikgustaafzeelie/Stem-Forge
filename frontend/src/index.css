@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+@theme {
+  --color-studio-bg: #090909;
+  --color-studio-panel: #141414;
+  --color-studio-elevated: #1c1c1c;
+  --color-studio-border: #2a2a2a;
+  --color-accent-primary: #00e5ff;
+  --color-accent-warning: #ff6b35;
+
+  --color-stem-vocals: #00e5ff;
+  --color-stem-backing: #7dd3fc;
+  --color-stem-bass: #a855f7;
+  --color-stem-drums: #f97316;
+  --color-stem-guitar: #84cc16;
+  --color-stem-synth: #ec4899;
+
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-studio-bg);
+    font-family: var(--font-sans);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

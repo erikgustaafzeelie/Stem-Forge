@@ -1,0 +1,109 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-stemforge}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-stemforge}
+      POSTGRES_DB: ${POSTGRES_DB:-stemforge}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stemforge"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ../backend
+      dockerfile: ../infra/backend.Dockerfile
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      AUDIO_PIPELINE_MODE: ${AUDIO_PIPELINE_MODE:-real}
+      DEVICE: ${DEVICE:-cpu}
+      BACKING_VOCAL_MODEL: ${BACKING_VOCAL_MODEL:-UVR_MDXNET_KARA_2.onnx}
+      DATABASE_URL: postgresql+psycopg://stemforge:stemforge@postgres:5432/stemforge
+      REDIS_URL: redis://redis:6379/0
+      DATA_DIR: /data
+      MODEL_CACHE_DIR: /models
+      TORCH_HOME: /models/torch
+      AUDIO_SEPARATOR_MODEL_DIR: /models/audio-separator
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-200}
+      MAX_DURATION_SECONDS: ${MAX_DURATION_SECONDS:-900}
+      MAX_QUEUED_JOBS: ${MAX_QUEUED_JOBS:-20}
+      JOB_TTL_HOURS: ${JOB_TTL_HOURS:-24}
+    volumes:
+      - stemforge_data:/data
+      - stemforge_models:/models
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ../backend
+      dockerfile: ../infra/backend.Dockerfile
+    command: ["celery", "-A", "app.tasks.celery_app", "worker", "--loglevel=info", "--concurrency=1"]
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      AUDIO_PIPELINE_MODE: ${AUDIO_PIPELINE_MODE:-real}
+      DEVICE: ${DEVICE:-cpu}
+      BACKING_VOCAL_MODEL: ${BACKING_VOCAL_MODEL:-UVR_MDXNET_KARA_2.onnx}
+      DATABASE_URL: postgresql+psycopg://stemforge:stemforge@postgres:5432/stemforge
+      REDIS_URL: redis://redis:6379/0
+      DATA_DIR: /data
+      MODEL_CACHE_DIR: /models
+      TORCH_HOME: /models/torch
+      AUDIO_SEPARATOR_MODEL_DIR: /models/audio-separator
+    volumes:
+      - stemforge_data:/data
+      - stemforge_models:/models
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  beat:
+    build:
+      context: ../backend
+      dockerfile: ../infra/backend.Dockerfile
+    command: ["celery", "-A", "app.tasks.celery_app", "beat", "--loglevel=info"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://stemforge:stemforge@postgres:5432/stemforge
+      REDIS_URL: redis://redis:6379/0
+      DATA_DIR: /data
+    volumes:
+      - stemforge_data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: infra/frontend.Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  stemforge_data:
+  stemforge_models:
